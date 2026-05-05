@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>国人形机器人宝宝游戏</title>
+    <style>
+        * {margin:0;padding:0;box-sizing:border-box;}
+        body {
+            background:#e8f4ff;
+            height:100vh;
+            display:flex;
+            justify-content:center;
+            align-items:center;
+            overflow:hidden;
+            font-family:"微软雅黑",sans-serif;
+        }
+        .game-box {
+            width:92vw;
+            height:88vh;
+            background:#ffffff;
+            border-radius:24px;
+            position:relative;
+            overflow:hidden;
+            border:6px solid #2196F3;
+        }
+        .scene {
+            width:100%;
+            height:100%;
+            position:absolute;
+            display:none;
+        }
+        .scene.active {display:block;}
+
+        /* 国人形机器人 瘦高仿生造型 仿宇树/众擎风格 */
+        .robot {
+            position:absolute;
+            bottom:60px;
+            left:50%;
+            transform:translateX(-50%);
+            width:160px;
+            height:360px;
+            transition:all 0.5s ease;
+        }
+        .robot-head {
+            width:70px;
+            height:80px;
+            background:#2196F3;
+            margin:0 auto;
+            border-radius:12px 12px 20px 20px;
+            position:relative;
+        }
+        .robot-face {
+            width:50px;
+            height:40px;
+            background:#e3f2fd;
+            border-radius:10px;
+            position:absolute;
+            top:20px;
+            left:50%;
+            transform:translateX(-50%);
+        }
+        .eye {
+            width:12px;
+            height:12px;
+            background:#000;
+            border-radius:50%;
+            position:absolute;
+            top:12px;
+        }
+        .eye-l {left:8px;}
+        .eye-r {right:8px;}
+
+        .robot-torso {
+            width:90px;
+            height:140px;
+            background:#2196F3;
+            margin:0 auto;
+            border-radius:15px;
+            margin-top:5px;
+            position:relative;
+        }
+        .arm {
+            width:25px;
+            height:110px;
+            background:#64B5F6;
+            position:absolute;
+            top:10px;
+            border-radius:10px;
+            transition:transform 0.5s ease;
+        }
+        .arm-l {left:-30px;transform-origin:top center;}
+        .arm-r {right:-30px;transform-origin:top center;}
+
+        .leg {
+            width:30px;
+            height:100px;
+            background:#2196F3;
+            position:absolute;
+            bottom:-95px;
+            border-radius:10px;
+        }
+        .leg-l {left:15px;}
+        .leg-r {right:15px;}
+
+        .txt-action {
+            position:absolute;
+            top:25px;
+            width:100%;
+            text-align:center;
+            font-size:34px;
+            color:#1976D2;
+            font-weight:bold;
+        }
+        .hint {
+            position:absolute;
+            bottom:15px;
+            width:100%;
+            text-align:center;
+            font-size:22px;
+            color:#666;
+        }
+    </style>
+</head>
+<body>
+<div class="game-box">
+    <div class="txt-action">按 1 2 3 开始玩</div>
+
+    <!-- 5个场景 -->
+    <div class="scene active" id="s1"></div>
+    <div class="scene" id="s2"></div>
+    <div class="scene" id="s3"></div>
+    <div class="scene" id="s4"></div>
+    <div class="scene" id="s5"></div>
+
+    <!-- 人形机器人主体 -->
+    <div class="robot" id="robot">
+        <div class="robot-head">
+            <div class="robot-face">
+                <div class="eye eye-l"></div>
+                <div class="eye eye-r"></div>
+            </div>
+        </div>
+        <div class="robot-torso">
+            <div class="arm arm-l" id="armL"></div>
+            <div class="arm arm-r" id="armR"></div>
+        </div>
+        <div class="leg leg-l"></div>
+        <div class="leg leg-r"></div>
+    </div>
+
+    <div class="hint">按1做动作｜按2换姿势｜按3切换场景+换儿歌</div>
+</div>
+
+<audio id="bgm1" loop><source src="https://freetestdata.com/wp-content/uploads/2021/09/Two-Tigers.mp3">
+<audio id="bgm2" loop><source src="https://freetestdata.com/wp-content/uploads/2021/09/Little-Rabbit.mp3">
+<audio id="bgm3" loop><source src="https://freetestdata.com/wp-content/uploads/2021/09/Spring-Is-Coming.mp3">
+<audio id="bgm4" loop><source src="https://freetestdata.com/wp-content/uploads/2021/09/Phone-Song.mp3">
+
+<script>
+// 场景+动作文案
+const sceneName = ["倒咖啡","做冰淇淋","放风筝","写毛笔字","跳舞蹈"];
+const actionName = [
+    ["端起咖啡杯","弯腰倒咖啡","举杯招手"],
+    ["手拿甜筒","侧身挤冰淇淋","高举展示"],
+    ["双手举风筝","侧身跑放风筝","抬手望天空"],
+    ["右手拿毛笔","俯身写字","起身展示作品"],
+    ["左右摆手舞","原地侧身转圈","踮脚律动跳舞"]
+];
+
+// 元素
+const scenes = document.querySelectorAll('.scene');
+const txtAction = document.querySelector('.txt-action');
+const armL = document.getElementById('armL');
+const armR = document.getElementById('armR');
+let curScene = 0;
+let curBgm = 0;
+let bgmList = [
+    document.getElementById('bgm1'),
+    document.getElementById('bgm2'),
+    document.getElementById('bgm3'),
+    document.getElementById('bgm4')
+];
+
+// 停止所有音乐
+function stopAllBgm(){
+    bgmList.forEach(m=>{m.pause();m.currentTime=0;});
+}
+// 播放当前儿歌
+function playBgm(idx){
+    stopAllBgm();
+    curBgm = idx;
+    bgmList[curBgm].volume = 0.4;
+    bgmList[curBgm].play();
+}
+
+// 切换场景
+function switchScene(n){
+    scenes.forEach(s=>s.classList.remove('active'));
+    scenes[n].classList.add('active');
+    txtAction.innerText = "当前："+sceneName[n];
+    // 每切场景自动换一首儿歌
+    playBgm(n % 4);
+}
+
+// 执行明显动作 手臂角度变化大 辨识度超高
+function runAction(sceneIdx, actIdx){
+    txtAction.innerText = actionName[sceneIdx][actIdx];
+    // 重置
+    armL.style.transform = "rotate(0deg)";
+    armR.style.transform = "rotate(0deg)";
+
+    // 不同动作不同手臂姿态，肉眼明显看得出区别
+    if(actIdx === 0){
+        armL.style.transform = "rotate(-45deg)";
+        armR.style.transform = "rotate(10deg)";
+    }else if(actIdx === 1){
+        armL.style.transform = "rotate(20deg)";
+        armR.style.transform = "rotate(-50deg)";
+    }else{
+        armL.style.transform = "rotate(-30deg)";
+        armR.style.transform = "rotate(30deg)";
+    }
+}
+
+// 键盘监听 1 2 3
+document.addEventListener('keydown',e=>{
+    if(e.key === '1') runAction(curScene,0);
+    if(e.key === '2') runAction(curScene,1);
+    if(e.key === '3'){
+        curScene = (curScene + 1) % 5;
+        switchScene(curScene);
+    }
+});
+
+// 初始进入播放第一首
+switchScene(0);
+</script>
+</body>
+</html>
